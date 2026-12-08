@@ -1,0 +1,2 @@
+# Preserve CRLF in the Windows launcher, including the GitHub source archive.
+/Start-Converter-Qt.cmd -text
