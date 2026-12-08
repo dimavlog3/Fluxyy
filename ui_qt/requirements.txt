@@ -1,0 +1,5 @@
+PySide6
+pillow
+mutagen
+yt-dlp
+pillow-heif
