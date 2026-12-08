@@ -1,6 +1,8 @@
+import subprocess
 import sys
+from pathlib import Path
 
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMessageBox
 
 from core.settings import load_settings
 from ui_qt.theme import COLORS, make_qss
@@ -14,7 +16,15 @@ def main():
     load_settings()
     window = MainWindow()
     window.show()
-    return app.exec()
+    result = app.exec()
+    if window.restart_after_update:
+        script = Path(__file__).resolve()
+        try:
+            subprocess.Popen([sys.executable, str(script), *sys.argv[1:]], cwd=script.parent)
+        except OSError as error:
+            QMessageBox.information(None, "Обновление",
+                                    f"Обновление установлено. Откройте конвертер снова.\n{error}")
+    return result
 
 
 if __name__ == "__main__":

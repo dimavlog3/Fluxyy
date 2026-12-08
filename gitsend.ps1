@@ -1,0 +1,1 @@
+git add -A; if ($LASTEXITCODE -eq 0) { git commit -m "Обновление конвертера"; if ($LASTEXITCODE -eq 0) { git push } }

@@ -15,6 +15,7 @@ from ui_qt.download_page import DownloadPage
 from ui_qt.images import ImagesPanel
 from ui_qt.montage_editor import MontageWindow
 from ui_qt.tags_page import TagsPage
+from ui_qt.source_update_button import SourceUpdateButton
 from ui_qt.window_geometry import restore_geometry, save_geometry
 
 
@@ -81,6 +82,7 @@ class MainWindow(QMainWindow):
         self.resize(820, 600)
         self.setMinimumSize(580, 490)
         self.closing_after_batch = False
+        self.restart_after_update = False
         self.montage_window = None
         self.stack = QStackedWidget()
         self.setCentralWidget(self.stack)
@@ -117,7 +119,12 @@ class MainWindow(QMainWindow):
         body = QVBoxLayout(content)
         body.setContentsMargins(0, 0, 0, 0)
         body.setSpacing(22)
-        body.addWidget(QLabel("Конвертер", objectName="pageTitle"))
+        header = QHBoxLayout()
+        header.addWidget(QLabel("Конвертер", objectName="pageTitle"))
+        header.addStretch()
+        self.update_button = SourceUpdateButton(self)
+        header.addWidget(self.update_button)
+        body.addLayout(header)
         grid = QGridLayout()
         grid.setSpacing(12)
         grid.setColumnStretch(0, 1)
@@ -263,6 +270,9 @@ class MainWindow(QMainWindow):
             status.hide()
 
     def closeEvent(self, event):
+        if self.update_button.applying:
+            event.ignore()
+            return
         if not self.closing_after_batch and not self.tags.can_leave(closing=True):
             event.ignore()
             return
