@@ -1,11 +1,24 @@
+import os
 import subprocess
 import sys
+import traceback
 from pathlib import Path
 
 from core.settings import load_settings
 
 
-def main():
+def write_startup_status(path, content):
+    if path:
+        try:
+            status = Path(path)
+            pending = status.with_suffix(".tmp")
+            pending.write_text(content, encoding="utf-8")
+            pending.replace(status)
+        except OSError:
+            pass
+
+
+def main(startup_status=None):
     try:
         from PySide6.QtWidgets import QApplication, QMessageBox
         from ui_qt.theme import COLORS, make_qss
@@ -13,6 +26,9 @@ def main():
     except (ImportError, OSError) as error:
         message = ("Откройте Start-Converter-Qt.cmd в папке проекта, "
                    f"чтобы проверить Python и зависимости.\n\n{error}")
+        if startup_status:
+            write_startup_status(startup_status, message)
+            return 1
         try:
             import tkinter as tk
             from tkinter import messagebox
@@ -31,6 +47,9 @@ def main():
     load_settings()
     window = MainWindow()
     window.show()
+    if startup_status:
+        app.processEvents()
+        write_startup_status(startup_status, "ready")
     result = app.exec()
     if window.restart_after_update:
         script = Path(__file__).resolve()
@@ -43,4 +62,9 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    startup_status = os.environ.pop("CONVERTER_STARTUP_STATUS", None)
+    try:
+        sys.exit(main(startup_status))
+    except Exception:
+        write_startup_status(startup_status, traceback.format_exc())
+        raise

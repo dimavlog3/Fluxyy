@@ -1,2 +1,3 @@
 # Preserve CRLF in the Windows launcher, including the GitHub source archive.
-/Start-Converter-Qt.cmd -text
+/Start-Converter-Qt.cmd -text whitespace=cr-at-eol
+/Start-Converter-Qt.vbs -text
