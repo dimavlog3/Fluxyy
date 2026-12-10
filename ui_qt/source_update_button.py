@@ -66,6 +66,7 @@ class SourceUpdateButton(QPushButton):
                                     "Завершите обработку файлов и сохраните изменения тегов.")
             return
         self.applying = True
+        self.setEnabled(False)
         window.stack.setEnabled(False)
         self.setText("Обновляю…")
 
