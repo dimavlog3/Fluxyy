@@ -208,17 +208,34 @@ def make_qss(c):
         min-width: 28px;
         min-height: 28px;
         padding: 1px;
-        font-size: 15pt;
+        font-size: 12pt;
+        font-weight: 600;
     }}
-    QPushButton#imageEditorTool:checked {{
+    QPushButton#imageEditorTool:hover {{
+        background: {c['hover']};
+    }}
+    QPushButton#imageEditorTool:checked, QPushButton#imageEditorTool:checked:hover {{
         background: {c['accent']};
         color: {c['accent_ink']};
+        border-color: {c['accent']};
     }}
     QListWidget#imageEditorHistory {{
         background: {c['window']};
         border: 1px solid {c['border']};
         border-radius: 6px;
         padding: 3px;
+        outline: none;
+    }}
+    QListWidget#imageEditorHistory::item {{
+        padding: 3px 6px;
+        border-radius: 4px;
+    }}
+    QListWidget#imageEditorHistory::item:hover {{
+        background: {c['surface_raised']};
+    }}
+    QListWidget#imageEditorHistory::item:selected {{
+        background: {c['toggle']};
+        color: {c['text']};
     }}
     QPushButton#imageRemove {{
         padding: 0;
@@ -340,6 +357,89 @@ def make_qss(c):
     }}
     QToolBar QToolButton:checked {{
         background: {c['toggle']};
+    }}
+    QAbstractScrollArea#editorCanvas {{
+        background: {c['editor_canvas']};
+        border: 1px solid {c['border']};
+        border-radius: 8px;
+    }}
+    QAbstractScrollArea#editorCanvas QScrollBar:vertical {{
+        background: {c['editor_canvas']};
+    }}
+    QAbstractScrollArea#editorCanvas QScrollBar:horizontal {{
+        background: {c['editor_canvas']};
+    }}
+    QAbstractScrollArea#editorCanvas::corner {{
+        background: {c['editor_canvas']};
+    }}
+    QScrollBar:horizontal {{
+        background: {c['surface']};
+        height: 10px;
+    }}
+    QScrollBar::handle:horizontal {{
+        background: {c['flag_border']};
+        margin: 2px;
+        min-width: 24px;
+        border-radius: 3px;
+    }}
+    QScrollBar::handle:horizontal:hover {{
+        background: {c['tick']};
+    }}
+    QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{
+        width: 0;
+    }}
+    QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {{
+        background: none;
+    }}
+    QPushButton::menu-indicator {{
+        image: none;
+        width: 0;
+    }}
+    QSpinBox, QDoubleSpinBox, QFontComboBox {{
+        background: {c['surface_raised']};
+        border: 1px solid {c['border']};
+        border-radius: 8px;
+        padding: 5px 8px;
+    }}
+    QSpinBox:focus, QDoubleSpinBox:focus, QFontComboBox:focus {{
+        border-color: {c['accent']};
+    }}
+    QSpinBox::up-button, QSpinBox::down-button, QDoubleSpinBox::up-button, QDoubleSpinBox::down-button {{
+        width: 0;
+        border: none;
+    }}
+    QFontComboBox {{
+        padding-right: 28px;
+    }}
+    QFontComboBox::drop-down {{
+        subcontrol-origin: border;
+        subcontrol-position: top right;
+        width: 26px;
+        border: none;
+        background: transparent;
+    }}
+    QFontComboBox::down-arrow {{
+        image: none;
+    }}
+    QFontComboBox QAbstractItemView {{
+        background: {c['surface']};
+        border: 1px solid {c['border']};
+        selection-background-color: {c['accent']};
+        selection-color: {c['accent_ink']};
+    }}
+    QDialog, QMessageBox, QInputDialog {{
+        background: {c['window']};
+    }}
+    QPlainTextEdit, QTextEdit {{
+        background: {c['surface']};
+        border: 1px solid {c['border']};
+        border-radius: 8px;
+        selection-background-color: {c['toggle']};
+    }}
+    QDialog QPushButton:checked {{
+        background: {c['accent']};
+        color: {c['accent_ink']};
+        border-color: {c['accent']};
     }}
     QTabWidget#compressionTabs::pane {{
         border: 0;
