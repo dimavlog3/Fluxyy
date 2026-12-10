@@ -4,6 +4,7 @@ import os
 import re
 import shutil
 import stat
+import sys
 import tempfile
 import zipfile
 from pathlib import Path, PurePosixPath, PureWindowsPath
@@ -13,7 +14,7 @@ from urllib.request import Request, urlopen
 
 ARCHIVE_URL = "https://api.github.com/repos/dimavlog3/converter-redaktor/zipball/main"
 MAX_ARCHIVE_SIZE = 16 * 1024 * 1024
-ROOT_FILES = {"app_qt.py", "Start-Converter-Qt.cmd", "Start-Converter-Qt.vbs", "README.md"}
+ROOT_FILES = {"app_qt.py", "Start-Converter-Qt.cmd", "Start-Converter-Qt.vbs", "Update-Fluxyy.cmd", "README.md"}
 SOURCE_DIRECTORIES = {"core", "ui_qt", "legacy_tk"}
 SOURCE_SUFFIXES = {".py", ".pyw", ".cmd", ".txt"}
 UI_ASSET_SUFFIXES = {".qss", ".svg", ".png", ".ico"}
@@ -92,6 +93,7 @@ class SourceUpdater:
         self.directory = Path(directory).resolve()
         self.pending = None
 
+
     def destination(self, name):
         path = self.directory / name
         if path.resolve() != path or path.is_symlink():
@@ -159,3 +161,23 @@ class SourceUpdater:
                     raise UpdateError(f"Не удалось восстановить: {', '.join(failed)}. Копии файлов: {backup}") from exc
                 raise UpdateError(f"Не удалось установить обновление: {exc}") from exc
         self.pending = None
+
+
+def main():
+    print("Проверяю обновления Fluxyy…")
+    updater = SourceUpdater(Path(__file__).resolve().parents[1])
+    try:
+        revision = updater.check()
+        if revision is None:
+            print("Все файлы актуальны.")
+        else:
+            updater.apply(revision)
+            print("Обновление установлено. Можно запустить Fluxyy.")
+    except (OSError, UpdateError) as error:
+        print(f"Обновление не удалось. {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

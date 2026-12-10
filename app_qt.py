@@ -4,7 +4,15 @@ import sys
 import traceback
 from pathlib import Path
 
-from core.settings import load_settings
+from core.crash_log import crash_diagnostic
+
+
+def report_runtime_exception(exc_type, error, frames):
+    if not issubclass(exc_type, (KeyboardInterrupt, SystemExit)):
+        message = crash_diagnostic(exc_type, error, frames, "Работа приложения")
+        if sys.stderr:
+            print(message, file=sys.stderr)
+    sys.__excepthook__(exc_type, error, frames)
 
 
 def write_startup_status(path, content):
@@ -20,6 +28,7 @@ def write_startup_status(path, content):
 
 def main(startup_status=None):
     try:
+        from core.settings import load_settings
         from PySide6.QtGui import QIcon
         from PySide6.QtWidgets import QApplication, QMessageBox
         from ui_qt.anim import GlowInstaller
@@ -27,7 +36,8 @@ def main(startup_status=None):
         from ui_qt.window import MainWindow
     except (ImportError, OSError) as error:
         message = ("Откройте Start-Converter-Qt.cmd в папке проекта, "
-                   f"чтобы проверить Python и зависимости.\n\n{error}")
+                   f"чтобы проверить Python и зависимости.\n\n{error}\n"
+                   + crash_diagnostic(type(error), error, error.__traceback__, "Загрузка зависимостей"))
         if startup_status:
             write_startup_status(startup_status, message)
             return 1
@@ -67,6 +77,7 @@ def main(startup_status=None):
     if startup_status:
         app.processEvents()
         write_startup_status(startup_status, "ready")
+    sys.excepthook = report_runtime_exception
     result = app.exec()
     if window.restart_after_update:
         script = Path(__file__).resolve()
@@ -82,6 +93,9 @@ if __name__ == "__main__":
     startup_status = os.environ.pop("CONVERTER_STARTUP_STATUS", None)
     try:
         sys.exit(main(startup_status))
-    except Exception:
-        write_startup_status(startup_status, traceback.format_exc())
+    except Exception as error:
+        diagnostic = crash_diagnostic(type(error), error, error.__traceback__, "Запуск или завершение")
+        write_startup_status(startup_status, f"{traceback.format_exc()}\n{diagnostic}")
+        if sys.stderr:
+            print(diagnostic, file=sys.stderr)
         raise
