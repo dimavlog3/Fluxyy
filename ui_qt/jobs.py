@@ -88,6 +88,7 @@ class BatchWorker(QRunnable):
             if self.job.stop:
                 for remaining in range(index, total):
                     self.s.row.emit(remaining, "Пропущено")
+                skipped += total - index
                 break
             self.s.row.emit(index, self.initial_status)
 
@@ -103,6 +104,7 @@ class BatchWorker(QRunnable):
                 status("Остановлено")
                 for remaining in range(index + 1, total):
                     self.s.row.emit(remaining, "Пропущено")
+                skipped += total - index - 1
                 break
             except BatchSkipped as exc:
                 status(str(exc))
@@ -199,6 +201,8 @@ class BatchControls(QWidget):
         self.worker = None
         self.stop_button.hide()
         result = "Остановлено" if stopped else "Готово"
+        if failed and not stopped:
+            result = "Завершено с ошибками" if succeeded else "Ошибка"
         errors = f" · Ошибок: {failed}" if failed else ""
         skips = f" · Пропущено: {skipped}" if skipped else ""
         self.status.setText(f"{result} · Файлов: {succeeded}{skips}{errors}")

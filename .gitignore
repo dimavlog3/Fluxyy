@@ -12,3 +12,5 @@ __pycache__/
 .env.*
 /update-backups/
 /conv-rust
+design-concepts/quick-images.png
+design-concepts/audio-preview.png

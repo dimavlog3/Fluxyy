@@ -16,7 +16,7 @@ from ui_qt.convert import ConvertPage
 from ui_qt.download_page import DownloadPage
 from ui_qt.gif_editor import GifEditor, dropped_gif
 from ui_qt.image_editor import ImageEditor
-from ui_qt.images import ImagesPanel
+from ui_qt.converter_tabs import ConverterTabs
 from ui_qt.montage_editor import MontageWindow
 from ui_qt.tags_page import TagsPage
 from ui_qt.source_update_button import SourceUpdateButton
@@ -101,6 +101,9 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(self.menu)
         for kind, title in PAGES:
             if kind == "edit":
+                continue
+            if kind in ("vid", "aud"):
+                self.pages[kind] = self.pages["img"]
                 continue
             page = self.build_page(kind, title)
             self.pages[kind] = page
@@ -235,12 +238,15 @@ class MainWindow(QMainWindow):
             layout.addWidget(self.gif_editor, 1)
             return page
         if kind == "img":
-            layout.setSpacing(14)
-            self.images = ImagesPanel(page)
-            self.images.save_finished.connect(self.report_saved)
-            self.images.batch_finished.connect(self.close_after_batch)
-            self.batches.append(self.images)
-            layout.addWidget(self.images, 1)
+            header.itemAt(1).widget().setText("Конвертер")
+            layout.setContentsMargins(8, 8, 8, 8)
+            layout.setSpacing(6)
+            self.converters = ConverterTabs()
+            for index in range(self.converters.count()):
+                batch = self.converters.widget(index).batch
+                batch.finished.connect(self.close_after_batch)
+                self.batches.append(batch)
+            layout.addWidget(self.converters, 1)
             return page
         if kind in CONVERSIONS or kind == "dl":
             if kind in CONVERSIONS:
@@ -277,6 +283,8 @@ class MainWindow(QMainWindow):
         if kind == "edit":
             self.open_montage()
             return
+        if kind in ("img", "vid", "aud"):
+            self.converters.setCurrentIndex(("img", "vid", "aud").index(kind))
         page = self.pages[kind]
         self.stack.setCurrentWidget(page)
         page.findChild(QPushButton, "backButton").setFocus()
@@ -311,6 +319,8 @@ class MainWindow(QMainWindow):
     def show_menu(self):
         current = self.stack.currentWidget()
         kind = next((name for name, page in self.pages.items() if page is current), None)
+        if kind == "img":
+            kind = self.converters.currentWidget().kind
         if kind == "tags" and not self.tags.can_leave():
             return
         if kind == "image_editor" and not self.image_editor.can_leave():
