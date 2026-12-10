@@ -64,7 +64,8 @@ class SourceUpdateButton(QPushButton):
             return
         if (any(batch.worker is not None for batch in window.batches) or window.tags.busy
                 or window.tags.has_unsaved() or window.image_editor.busy
-                or window.image_editor.state != window.image_editor.saved_state):
+                or window.image_editor.state != window.image_editor.saved_state
+                or window.gif_editor.has_unsaved()):
             QMessageBox.information(window, "Обновление",
                                     "Завершите обработку файлов и сохраните изменения.")
             return

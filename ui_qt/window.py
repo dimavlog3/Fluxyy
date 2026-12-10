@@ -14,6 +14,7 @@ from core.settings import SETTINGS, save_settings
 from ui_qt.anim import FadeStack, fade_in, stagger
 from ui_qt.convert import ConvertPage
 from ui_qt.download_page import DownloadPage
+from ui_qt.gif_editor import GifEditor, dropped_gif
 from ui_qt.image_editor import ImageEditor
 from ui_qt.images import ImagesPanel
 from ui_qt.montage_editor import MontageWindow
@@ -29,17 +30,18 @@ PAGES = (
     ("edit", "Видеомонтаж"),
     ("image_editor", "Редактор изображений"),
     ("lossless", "Сжатие файлов"),
+    ("gif_editor", "Редактор GIF"),
 )
+PAGE_KEYS = {kind: (index + 1) % 10 for index, (kind, _) in enumerate(PAGES) if kind != "gif_editor"}
 
 
 class NavigationCard(QFrame):
     activated = Signal()
 
-    def __init__(self, title, number, parent=None):
+    def __init__(self, title, number=None, parent=None):
         super().__init__(parent)
         self.setObjectName("navigationCard")
         self.setAccessibleName(title)
-        self.setAccessibleDescription(f"Клавиша {number}")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setAttribute(Qt.WidgetAttribute.WA_Hover)
@@ -48,14 +50,16 @@ class NavigationCard(QFrame):
         layout.setContentsMargins(18, 12, 16, 12)
         caption = QLabel(title)
         caption.setObjectName("cardTitle")
-        key = QLabel(str(number))
-        key.setObjectName("cardKey")
-        key.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        key.setFixedSize(24, 24)
-        for label in (caption, key):
-            label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        caption.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         layout.addWidget(caption, 1)
-        layout.addWidget(key)
+        if number is not None:
+            self.setAccessibleDescription(f"Клавиша {number}")
+            key = QLabel(str(number))
+            key.setObjectName("cardKey")
+            key.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            key.setFixedSize(24, 24)
+            key.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            layout.addWidget(key)
 
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.LeftButton:
@@ -83,6 +87,7 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("Fluxyy")
+        self.setAcceptDrops(True)
         self.resize(820, 600)
         self.setMinimumSize(580, 490)
         self.closing_after_batch = False
@@ -104,8 +109,8 @@ class MainWindow(QMainWindow):
         self.back_shortcut = QShortcut(QKeySequence(Qt.Key.Key_Escape), self)
         self.back_shortcut.activated.connect(self.show_menu)
         self.open_shortcuts = []
-        for number, (kind, _) in enumerate(PAGES, start=1):
-            shortcut = QShortcut(QKeySequence(str(number % 10)), self)
+        for kind, number in PAGE_KEYS.items():
+            shortcut = QShortcut(QKeySequence(str(number)), self)
             shortcut.setAutoRepeat(False)
             shortcut.activated.connect(lambda page=kind: self.open_page(page))
             self.open_shortcuts.append(shortcut)
@@ -118,6 +123,26 @@ class MainWindow(QMainWindow):
         if not getattr(self, "_intro_done", False):
             self._intro_done = True
             stagger(list(self.cards.values()))
+
+    def dragEnterEvent(self, event):
+        if self.gif_editor.can_open_source() and dropped_gif(event) is not None:
+            event.acceptProposedAction()
+        else:
+            super().dragEnterEvent(event)
+
+    def dropEvent(self, event):
+        path = dropped_gif(event)
+        if path is None or not self.gif_editor.can_open_source():
+            super().dropEvent(event)
+            return
+        current = self.stack.currentWidget()
+        if current not in (self.menu, self.pages["gif_editor"]):
+            self.show_menu()
+            if self.stack.currentWidget() is not self.menu:
+                return
+        event.acceptProposedAction()
+        self.open_page("gif_editor")
+        self.gif_editor.open_source(path)
 
     def build_menu(self):
         page = QWidget(objectName="page")
@@ -140,17 +165,23 @@ class MainWindow(QMainWindow):
         grid.setColumnStretch(0, 1)
         grid.setColumnStretch(1, 1)
         self.cards = {}
-        for index, (kind, title) in enumerate(PAGES):
-            card = NavigationCard(title, (index + 1) % 10)
+        for index, (kind, title) in enumerate(page for page in PAGES if page[0] in PAGE_KEYS):
+            card = NavigationCard(title, PAGE_KEYS[kind])
             card.activated.connect(lambda page=kind: self.open_page(page))
             self.cards[kind] = card
             row, column = divmod(index, 2)
             grid.addWidget(card, row, column)
         body.addLayout(grid)
+        footer = QHBoxLayout()
+        self.gif_menu_button = QPushButton(dict(PAGES)["gif_editor"], objectName="gifMenuButton")
+        self.gif_menu_button.clicked.connect(lambda: self.open_page("gif_editor"))
+        footer.addWidget(self.gif_menu_button)
+        footer.addStretch()
         self.disable_update_check = QCheckBox("Не проверять обновления автоматически")
         self.disable_update_check.setChecked(bool(SETTINGS.get("disable_update_check", False)))
         self.disable_update_check.toggled.connect(self.set_update_check_disabled)
-        body.addWidget(self.disable_update_check, alignment=Qt.AlignmentFlag.AlignRight)
+        footer.addWidget(self.disable_update_check)
+        body.addLayout(footer)
         self.menu_content = content
         row = QHBoxLayout()
         row.setSpacing(0)
@@ -172,8 +203,8 @@ class MainWindow(QMainWindow):
         width, height = event.size().toTuple()
         extra_width = max(0, width - 820)
         self.menu_content.setMaximumWidth(min(1200, 740 + extra_width * 2 // 3))
-        rows = (len(PAGES) + 1) // 2
-        card_height = min(100, 72 + extra_width // 22, max(62, (height - 158) // rows))
+        rows = (len(self.cards) + 1) // 2
+        card_height = min(100, 72 + extra_width // 22, max(42, (height - 150 - 12 * (rows - 1)) // rows))
         for card in self.cards.values():
             card.setMinimumHeight(card_height)
 
@@ -195,6 +226,13 @@ class MainWindow(QMainWindow):
             layout.setSpacing(8)
             self.image_editor = ImageEditor(page)
             layout.addWidget(self.image_editor, 1)
+            return page
+        if kind == "gif_editor":
+            layout.setSpacing(12)
+            self.gif_editor = GifEditor(page)
+            self.gif_editor.batch.finished.connect(self.close_after_batch)
+            self.batches.append(self.gif_editor.batch)
+            layout.addWidget(self.gif_editor, 1)
             return page
         if kind == "img":
             layout.setSpacing(14)
@@ -277,9 +315,12 @@ class MainWindow(QMainWindow):
             return
         if kind == "image_editor" and not self.image_editor.can_leave():
             return
+        if kind == "gif_editor" and not self.gif_editor.can_leave():
+            return
         if kind:
             self.stack.setCurrentWidget(self.menu)
-            self.cards[kind].setFocus()
+            button = self.gif_menu_button if kind == "gif_editor" else self.cards[kind]
+            button.setFocus()
 
     def update_shortcuts(self):
         on_menu = self.stack.currentWidget() is self.menu
@@ -305,6 +346,10 @@ class MainWindow(QMainWindow):
             event.ignore()
             return
         if not self.closing_after_batch and not self.image_editor.can_discard():
+            event.ignore()
+            return
+        if not self.closing_after_batch and not self.gif_editor.can_discard():
+            self.open_page("gif_editor")
             event.ignore()
             return
         if not self.closing_after_batch and not self.tags.can_leave(closing=True):

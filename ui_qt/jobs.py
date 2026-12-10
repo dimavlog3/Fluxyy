@@ -123,6 +123,7 @@ class BatchWorker(QRunnable):
 class BatchControls(QWidget):
     succeeded = Signal()
     finished = Signal()
+    task_progress = Signal(int)
 
     def __init__(self, action):
         super().__init__()
@@ -134,6 +135,7 @@ class BatchControls(QWidget):
         self.progress.setTextVisible(False)
         self.progress.setFixedHeight(8)
         self.progress.hide()
+        self.task_progress.connect(self.progress.setValue, Qt.ConnectionType.QueuedConnection)
         layout.addWidget(self.progress)
         row = self.action_row = QHBoxLayout()
         self.start_button = QPushButton(action)
@@ -153,31 +155,56 @@ class BatchControls(QWidget):
         self.worker.s.row.connect(row_status, Qt.ConnectionType.QueuedConnection)
         self.worker.s.progress.connect(self.progress.setValue, Qt.ConnectionType.QueuedConnection)
         self.worker.s.done.connect(self.done, Qt.ConnectionType.QueuedConnection)
+        self.begin(self.worker.job, initial_status)
+        QThreadPool.globalInstance().start(self.worker)
+
+    def start_task(self, work, initial_status, failed):
+        job = Job()
+
+        def progress(fraction):
+            self.task_progress.emit(round(fraction * 1000))
+
+        def ready(_):
+            self.finish(1, 0, 0, False)
+
+        def error(message):
+            if not job.stop:
+                failed(message)
+            self.finish(0, int(not job.stop), 0, job.stop)
+
+        self.worker = Task(lambda: work(job, progress), ready, error)
+        self.begin(job, initial_status)
+        self.worker.start()
+
+    def begin(self, job, initial_status):
+        self.job = job
         self.start_button.setEnabled(False)
         self.stop_button.setEnabled(True)
         self.stop_button.show()
         self.progress.setValue(0)
         self.progress.show()
         self.status.setText(initial_status)
-        QThreadPool.globalInstance().start(self.worker)
 
     def cancel(self):
         if self.worker is not None:
-            self.worker.job.cancel()
+            self.job.cancel()
             self.stop_button.setEnabled(False)
             self.status.setText("Останавливаю…")
 
     def done(self, succeeded, failed, skipped, stopped):
         path = self.worker.last_output_path
+        self.finish(succeeded, failed, skipped, stopped, path if self.reveal_file else None)
+
+    def finish(self, succeeded, failed, skipped, stopped, reveal_path=None):
         self.worker = None
         self.stop_button.hide()
         result = "Остановлено" if stopped else "Готово"
         errors = f" · Ошибок: {failed}" if failed else ""
         skips = f" · Пропущено: {skipped}" if skipped else ""
         self.status.setText(f"{result} · Файлов: {succeeded}{skips}{errors}")
-        if self.reveal_file and path is not None and not stopped:
+        if reveal_path is not None and not stopped:
             try:
-                reveal_output(path)
+                reveal_output(reveal_path)
             except OSError:
                 self.status.setText(self.status.text() + " · Не удалось открыть папку")
         if succeeded and not (failed or skipped or stopped):

@@ -111,6 +111,20 @@ def make_qss(c):
         background: {c['surface']};
         color: {c['muted_text']};
     }}
+    QPushButton#gifMenuButton {{
+        background: transparent;
+        border-color: transparent;
+        color: {c['hint']};
+        padding: 4px 8px;
+    }}
+    QPushButton#gifMenuButton:hover, QPushButton#gifMenuButton:focus {{
+        background: {c['surface']};
+        border-color: {c['border']};
+        color: {c['text']};
+    }}
+    QPushButton#gifMenuButton:focus {{
+        border-color: {c['accent']};
+    }}
     QLineEdit, QComboBox {{
         background: {c['surface_raised']};
         border: 1px solid {c['border']};
@@ -215,6 +229,22 @@ def make_qss(c):
         background: {c['hover']};
     }}
     QPushButton#imageEditorTool:checked, QPushButton#imageEditorTool:checked:hover {{
+        background: {c['accent']};
+        color: {c['accent_ink']};
+        border-color: {c['accent']};
+    }}
+    QLabel#gifPreview {{
+        background: {c['editor_canvas']};
+        border: 1px solid {c['border']};
+        border-radius: 8px;
+    }}
+    QLabel#gifPreviewName, QLabel#gifEstimate {{
+        color: {c['hint']};
+    }}
+    QPushButton#gifCropButton, QPushButton#gifFolderButton {{
+        padding: 5px 9px;
+    }}
+    QPushButton#gifCropButton:checked {{
         background: {c['accent']};
         color: {c['accent_ink']};
         border-color: {c['accent']};
