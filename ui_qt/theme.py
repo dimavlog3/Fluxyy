@@ -12,6 +12,7 @@ COLORS = {
     "accent_pressed": "#5874e6",
     "accent_hover": "#7f9bff",
     "monitor": "#10131a",
+    "editor_canvas": "#161b25",
     "missing_text": "#ff8591",
     "timeline": "#151922",
     "track_header": "#202735",
@@ -193,6 +194,31 @@ def make_qss(c):
     QScrollArea {{
         border: none;
         background: {c['window']};
+    }}
+    QScrollArea#imageEditorScroll, QWidget#imageEditorControls, QFrame#imageEditorPanel {{
+        background: {c['surface']};
+        border-radius: 8px;
+    }}
+    QLabel#imageEditorSection {{
+        color: {c['hint']};
+        font-weight: 600;
+        padding-top: 4px;
+    }}
+    QPushButton#imageEditorTool {{
+        min-width: 28px;
+        min-height: 28px;
+        padding: 1px;
+        font-size: 15pt;
+    }}
+    QPushButton#imageEditorTool:checked {{
+        background: {c['accent']};
+        color: {c['accent_ink']};
+    }}
+    QListWidget#imageEditorHistory {{
+        background: {c['window']};
+        border: 1px solid {c['border']};
+        border-radius: 6px;
+        padding: 3px;
     }}
     QPushButton#imageRemove {{
         padding: 0;

@@ -20,18 +20,21 @@ IMG_IN = (".png", ".jpg", ".jpeg", ".webp", ".bmp", ".gif", ".tif", ".tiff",
           ".ico", ".heic", ".heif", ".jfif", ".avif", ".ppm", ".tga")
 
 
+def flatten_alpha(image):
+    if image.mode in ("RGBA", "LA", "P"):
+        image = image.convert("RGBA")
+        background = Image.new("RGB", image.size, "white")
+        background.paste(image, mask=image.getchannel("A"))
+        return background
+    return image.convert("RGB") if image.mode != "RGB" else image
+
+
 def encode_image(src, dst, fmt, quality, *, ico_sizes=None):
     """dst — путь или файловый объект."""
     with Image.open(src) as im:
         im.load()
         if fmt in ("JPEG", "PDF", "BMP"):
-            if im.mode in ("RGBA", "LA", "P"):
-                im = im.convert("RGBA")
-                bg = Image.new("RGB", im.size, (255, 255, 255))
-                bg.paste(im, mask=im.split()[-1])
-                im = bg
-            elif im.mode != "RGB":
-                im = im.convert("RGB")
+            im = flatten_alpha(im)
         elif fmt == "ICO":
             if ico_sizes is not None:
                 sizes = tuple(ico_sizes)

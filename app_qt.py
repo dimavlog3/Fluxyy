@@ -20,6 +20,7 @@ def write_startup_status(path, content):
 
 def main(startup_status=None):
     try:
+        from PySide6.QtGui import QIcon
         from PySide6.QtWidgets import QApplication, QMessageBox
         from ui_qt.anim import GlowInstaller
         from ui_qt.theme import COLORS, make_qss
@@ -42,8 +43,14 @@ def main(startup_status=None):
             print(message, file=sys.stderr)
         return 1
 
+    if sys.platform == "win32":
+        from ctypes import windll
+
+        windll.shell32.SetCurrentProcessExplicitAppUserModelID("Fluxyy.Converter.Qt")
+
     app = QApplication(sys.argv)
     app.setApplicationName("Конвертер")
+    app.setWindowIcon(QIcon(str(Path(__file__).resolve().parent / "ui_qt" / "fluxyy-monogram.png")))
     app.setStyleSheet(make_qss(COLORS))
     load_settings()
     glow = GlowInstaller(app)  # плавный hover/pressed у кнопок и карточек

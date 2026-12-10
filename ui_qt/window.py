@@ -5,14 +5,16 @@ from pathlib import Path
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QFrame, QGridLayout, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QStackedWidget,
+    QCheckBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QStackedWidget,
     QStatusBar, QTabWidget, QVBoxLayout, QWidget,
 )
 
 from core.catalog import CONVERSIONS
+from core.settings import SETTINGS, save_settings
 from ui_qt.anim import FadeStack, fade_in, stagger
 from ui_qt.convert import ConvertPage
 from ui_qt.download_page import DownloadPage
+from ui_qt.image_editor import ImageEditor
 from ui_qt.images import ImagesPanel
 from ui_qt.montage_editor import MontageWindow
 from ui_qt.tags_page import TagsPage
@@ -25,6 +27,7 @@ PAGES = (
     ("dl", "Скачать по ссылке"),
     ("tags", "Теги музыки"),
     ("edit", "Видеомонтаж"),
+    ("image_editor", "Редактор изображений"),
     ("lossless", "Сжатие файлов"),
 )
 
@@ -79,7 +82,7 @@ class NavigationCard(QFrame):
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Конвертер")
+        self.setWindowTitle("Fluxyy")
         self.resize(820, 600)
         self.setMinimumSize(580, 490)
         self.closing_after_batch = False
@@ -102,7 +105,7 @@ class MainWindow(QMainWindow):
         self.back_shortcut.activated.connect(self.show_menu)
         self.open_shortcuts = []
         for number, (kind, _) in enumerate(PAGES, start=1):
-            shortcut = QShortcut(QKeySequence(str(number)), self)
+            shortcut = QShortcut(QKeySequence(str(number % 10)), self)
             shortcut.setAutoRepeat(False)
             shortcut.activated.connect(lambda page=kind: self.open_page(page))
             self.open_shortcuts.append(shortcut)
@@ -127,7 +130,7 @@ class MainWindow(QMainWindow):
         body.setContentsMargins(0, 0, 0, 0)
         body.setSpacing(22)
         header = QHBoxLayout()
-        header.addWidget(QLabel("Конвертер", objectName="pageTitle"))
+        header.addWidget(QLabel("Fluxyy", objectName="pageTitle"))
         header.addStretch()
         self.update_button = SourceUpdateButton(self)
         header.addWidget(self.update_button)
@@ -138,12 +141,16 @@ class MainWindow(QMainWindow):
         grid.setColumnStretch(1, 1)
         self.cards = {}
         for index, (kind, title) in enumerate(PAGES):
-            card = NavigationCard(title, index + 1)
+            card = NavigationCard(title, (index + 1) % 10)
             card.activated.connect(lambda page=kind: self.open_page(page))
             self.cards[kind] = card
             row, column = divmod(index, 2)
-            grid.addWidget(card, row, column, 1, 2 if kind == "lossless" else 1)
+            grid.addWidget(card, row, column)
         body.addLayout(grid)
+        self.disable_update_check = QCheckBox("Не проверять обновления автоматически")
+        self.disable_update_check.setChecked(bool(SETTINGS.get("disable_update_check", False)))
+        self.disable_update_check.toggled.connect(self.set_update_check_disabled)
+        body.addWidget(self.disable_update_check, alignment=Qt.AlignmentFlag.AlignRight)
         self.menu_content = content
         row = QHBoxLayout()
         row.setSpacing(0)
@@ -153,6 +160,10 @@ class MainWindow(QMainWindow):
         layout.addLayout(row)
         layout.addStretch()
         return page
+
+    def set_update_check_disabled(self, disabled):
+        SETTINGS["disable_update_check"] = disabled
+        self.report_saved(save_settings())
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -179,6 +190,12 @@ class MainWindow(QMainWindow):
         header.addWidget(QLabel(title, objectName="pageTitle"))
         header.addStretch()
         layout.addLayout(header)
+        if kind == "image_editor":
+            layout.setContentsMargins(12, 10, 12, 10)
+            layout.setSpacing(8)
+            self.image_editor = ImageEditor(page)
+            layout.addWidget(self.image_editor, 1)
+            return page
         if kind == "img":
             layout.setSpacing(14)
             self.images = ImagesPanel(page)
@@ -258,6 +275,8 @@ class MainWindow(QMainWindow):
         kind = next((name for name, page in self.pages.items() if page is current), None)
         if kind == "tags" and not self.tags.can_leave():
             return
+        if kind == "image_editor" and not self.image_editor.can_leave():
+            return
         if kind:
             self.stack.setCurrentWidget(self.menu)
             self.cards[kind].setFocus()
@@ -279,6 +298,13 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event):
         if self.update_button.applying:
+            event.ignore()
+            return
+        if self.image_editor.busy:
+            self.open_page("image_editor")
+            event.ignore()
+            return
+        if not self.closing_after_batch and not self.image_editor.can_discard():
             event.ignore()
             return
         if not self.closing_after_batch and not self.tags.can_leave(closing=True):

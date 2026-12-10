@@ -3,6 +3,7 @@ from pathlib import Path
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QMessageBox, QPushButton
 
+from core.settings import SETTINGS
 from core.source_updates import SourceUpdater
 from ui_qt.jobs import Task
 
@@ -18,7 +19,7 @@ class SourceUpdateButton(QPushButton):
         QTimer.singleShot(800, self.check_on_launch)
 
     def check_on_launch(self):
-        if self.isEnabled() and self.window.isVisible():
+        if not SETTINGS.get("disable_update_check") and self.isEnabled() and self.window.isVisible():
             self.check(manual=False)
 
     def on_click(self):
@@ -61,9 +62,11 @@ class SourceUpdateButton(QPushButton):
         if window.montage_window is not None and window.montage_window.isVisible():
             QMessageBox.information(window, "Обновление", "Закройте окно видеомонтажа перед обновлением.")
             return
-        if any(batch.worker is not None for batch in window.batches) or window.tags.busy or window.tags.has_unsaved():
+        if (any(batch.worker is not None for batch in window.batches) or window.tags.busy
+                or window.tags.has_unsaved() or window.image_editor.busy
+                or window.image_editor.state != window.image_editor.saved_state):
             QMessageBox.information(window, "Обновление",
-                                    "Завершите обработку файлов и сохраните изменения тегов.")
+                                    "Завершите обработку файлов и сохраните изменения.")
             return
         self.applying = True
         self.setEnabled(False)
