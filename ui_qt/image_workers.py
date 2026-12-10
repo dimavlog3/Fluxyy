@@ -12,7 +12,7 @@ from core.util import unique_path
 class Worker(QRunnable):
     class Signals(QObject):
         progress = Signal(int, str)
-        done = Signal(list)
+        done = Signal(list, object)
 
     def __init__(self, files, fmt, quality, out, *, ico_sizes=None):
         super().__init__()
@@ -46,21 +46,25 @@ class Worker(QRunnable):
                 raise
             if not written:
                 target.unlink(missing_ok=True)
-            return bool(written)
-        return False
+                return None
+            return target
+        return None
 
     def run(self):
         errors = []
+        last_output_path = None
         for index, source in enumerate(self.files, start=1):
             if self.job.stop:
                 break
             try:
-                if not self.convert_file(source):
+                path = self.convert_file(source)
+                if path is None:
                     break
+                last_output_path = path
             except Exception as exc:
                 errors.append((source, str(exc)))
             self.s.progress.emit(index, Path(source).name)
-        self.s.done.emit(errors)
+        self.s.done.emit(errors, last_output_path)
 
 
 class ThumbnailWorker(QRunnable):

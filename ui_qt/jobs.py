@@ -1,3 +1,6 @@
+from dataclasses import dataclass
+from pathlib import Path
+
 from PySide6.QtCore import QObject, QRunnable, Qt, QThreadPool, Signal, Slot
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QProgressBar, QPushButton, QVBoxLayout, QWidget
 from shiboken6 import isValid
@@ -5,6 +8,13 @@ from shiboken6 import isValid
 from core.download import Stopped, err_text
 from core.job import Job
 from ui_qt.anim import SmoothProgressBar
+from ui_qt.reveal_output import reveal_output
+
+
+@dataclass(frozen=True)
+class BatchOutput:
+    path: Path
+    label: str
 
 
 class BatchSkipped(Exception):
@@ -69,6 +79,7 @@ class BatchWorker(QRunnable):
         self.sources = tuple(sources)
         self.work = work
         self.initial_status = initial_status
+        self.last_output_path = None
 
     def run(self):
         succeeded = failed = skipped = 0
@@ -100,6 +111,9 @@ class BatchWorker(QRunnable):
                 status(f"Ошибка: {err_text(exc)}")
                 failed += 1
             else:
+                if isinstance(name, BatchOutput):
+                    self.last_output_path = name.path
+                    name = name.label
                 status(f"Готово · {name}")
                 succeeded += 1
             progress(1)
@@ -107,6 +121,7 @@ class BatchWorker(QRunnable):
 
 
 class BatchControls(QWidget):
+    succeeded = Signal()
     finished = Signal()
 
     def __init__(self, action):
@@ -132,7 +147,8 @@ class BatchControls(QWidget):
         row.addWidget(self.status, 1)
         layout.addLayout(row)
 
-    def start(self, sources, work, initial_status, row_status):
+    def start(self, sources, work, initial_status, row_status, *, reveal_file=False):
+        self.reveal_file = reveal_file
         self.worker = BatchWorker(sources, work, initial_status)
         self.worker.s.row.connect(row_status, Qt.ConnectionType.QueuedConnection)
         self.worker.s.progress.connect(self.progress.setValue, Qt.ConnectionType.QueuedConnection)
@@ -152,10 +168,18 @@ class BatchControls(QWidget):
             self.status.setText("Останавливаю…")
 
     def done(self, succeeded, failed, skipped, stopped):
+        path = self.worker.last_output_path
         self.worker = None
         self.stop_button.hide()
         result = "Остановлено" if stopped else "Готово"
         errors = f" · Ошибок: {failed}" if failed else ""
         skips = f" · Пропущено: {skipped}" if skipped else ""
         self.status.setText(f"{result} · Файлов: {succeeded}{skips}{errors}")
+        if self.reveal_file and path is not None and not stopped:
+            try:
+                reveal_output(path)
+            except OSError:
+                self.status.setText(self.status.text() + " · Не удалось открыть папку")
+        if succeeded and not (failed or skipped or stopped):
+            self.succeeded.emit()
         self.finished.emit()

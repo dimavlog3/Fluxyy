@@ -30,6 +30,7 @@ from ui_qt.jobs import BatchControls, Task
 from ui_qt.montage_dialogs import ExportDialog, ShortcutDialog, qt_sequence
 from ui_qt.montage_monitor import FrameSource, MonitorWidget, PlaybackWorker
 from ui_qt.montage_timeline import MEDIA_MIME, TimelineWidget
+from ui_qt.reveal_output import reveal_output
 from ui_qt.theme import COLORS
 from ui_qt.window_geometry import restore_geometry, save_geometry
 
@@ -245,6 +246,8 @@ class MontageWindow(QMainWindow):
         self.media.itemDoubleClicked.connect(self.source_dialog)
         self.export_control = BatchControls("Экспорт…")
         self.export_control.start_button.hide()
+        self.export_destination_to_reveal = None
+        self.export_control.succeeded.connect(self.reveal_export)
         self.export_control.finished.connect(self.export_finished)
         self.build_layout()
         self.build_actions()
@@ -793,13 +796,23 @@ class MontageWindow(QMainWindow):
         save_settings()
         clips = tuple(self.project.output_clips(self.actions["crossfade"].isChecked()))
         work = partial(export_file, clips=clips, options=options.copy())
+        self.export_destination_to_reveal = destination.absolute() if options.get("reveal_file") else None
         self.actions["export"].setEnabled(False)
         self.export_control.start([destination], work, "Экспорт…", self.export_status)
 
     def export_status(self, row, message):
         self.notice(message)
 
+    def reveal_export(self):
+        destination = self.export_destination_to_reveal
+        if destination is not None:
+            try:
+                reveal_output(destination)
+            except OSError as exc:
+                self.notice(f"Файл экспортирован. Не удалось открыть папку: {exc}")
+
     def export_finished(self):
+        self.export_destination_to_reveal = None
         self.actions["export"].setEnabled(True)
         if self.closing_after_export:
             self.close()

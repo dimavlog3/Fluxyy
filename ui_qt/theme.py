@@ -1,5 +1,7 @@
 """Dark palette and stylesheet for the PySide6 interface."""
 
+from pathlib import Path
+
 COLORS = {
     "link": "#86a4ff",
     "icon": "#e3eaf7",
@@ -59,6 +61,7 @@ COLORS = {
 
 
 def make_qss(c):
+    checkmark = Path(__file__).with_name("checkmark.png").as_posix()
     return f"""
     * {{
         font-family: "Segoe UI";
@@ -211,6 +214,27 @@ def make_qss(c):
     }}
     QLabel#imageFieldLabel, QCheckBox {{
         color: {c['text']};
+    }}
+    QCheckBox::indicator {{
+        width: 14px;
+        height: 14px;
+        background: {c['surface_raised']};
+        border: 1px solid {c['flag_border']};
+        border-radius: 3px;
+    }}
+    QCheckBox::indicator:checked {{
+        background: {c['accent']};
+        border-color: {c['accent']};
+        image: url("{checkmark}");
+    }}
+    QCheckBox::indicator:hover, QCheckBox::indicator:focus {{
+        border-color: {c['accent_hover']};
+    }}
+    QCheckBox::indicator:disabled {{
+        border-color: {c['border']};
+    }}
+    QCheckBox::indicator:checked:disabled {{
+        background: {c['flag_border']};
     }}
     QSlider::groove:horizontal {{
         height: 5px;

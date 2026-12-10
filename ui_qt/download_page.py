@@ -7,7 +7,7 @@ from PySide6.QtWidgets import QPlainTextEdit, QPushButton, QVBoxLayout, QWidget
 from core.download import default_downloads, dl_audio, dl_image, parse_urls
 from ui_qt.anim import FadeStack
 from ui_qt.file_table import FileTable, locate_ffmpeg
-from ui_qt.jobs import BatchControls
+from ui_qt.jobs import BatchControls, BatchOutput
 from ui_qt.options import OptionsForm
 
 
@@ -17,7 +17,8 @@ def download_file(url, job, progress, status, *, mode, folder, fmt, quality):
         path = dl_audio(url, folder, fmt, quality, job, progress, status)
     else:
         path = dl_image(url, folder, fmt, quality, job, progress)
-    return Path(path).name
+    path = Path(path)
+    return BatchOutput(path, path.name)
 
 
 class DownloadPage(QWidget):
@@ -69,7 +70,8 @@ class DownloadPage(QWidget):
         self.content.setCurrentWidget(self.table)
         self.options.setEnabled(False)
         self.new_links.hide()
-        self.batch.start(urls, work, "Скачивание…", self.set_row_status)
+        self.batch.start(urls, work, "Скачивание…", self.set_row_status,
+                         reveal_file=self.options.reveal_file.isChecked())
 
     def set_row_status(self, row, status):
         self.table.set_value(row, 1, status)

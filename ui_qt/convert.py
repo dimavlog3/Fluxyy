@@ -16,7 +16,7 @@ from core.preview import build_cover_preview, load_preview
 from core.util import human, plural, unique_path
 from ui_qt.conversion_controls import DropArea
 from ui_qt.file_table import FileTable, choose_files, collect_files, locate_ffmpeg
-from ui_qt.jobs import BatchControls, BatchSkipped, Task
+from ui_qt.jobs import BatchControls, BatchOutput, BatchSkipped, Task
 from ui_qt.options import OptionsForm
 
 
@@ -45,8 +45,9 @@ def convert_file(source, job, progress, status, *, options, fmt, quality, folder
             except OSError:
                 target.unlink(missing_ok=True)
                 raise
-            return (f"{target.name} · −{100 * (1 - result_size / source_size):.1f}%"
-                    if suffix else target.name)
+            label = (f"{target.name} · −{100 * (1 - result_size / source_size):.1f}%"
+                     if suffix else target.name)
+            return BatchOutput(target, label)
 
 
 class ConvertPage(QWidget):
@@ -231,7 +232,8 @@ class ConvertPage(QWidget):
                        if self.lossless else "")
         for row in range(self.table.rowCount()):
             self.table.set_value(row, 1, "В очереди")
-        self.batch.start(self.sources, work, "Сжатие…" if self.lossless else "Конвертация…", self.set_row_status)
+        self.batch.start(self.sources, work, "Сжатие…" if self.lossless else "Конвертация…",
+                         self.set_row_status, reveal_file=self.options.reveal_file.isChecked())
         self.refresh_controls()
 
     def set_row_status(self, row, status):

@@ -9,6 +9,7 @@ from core.images import IMG_FORMATS, IMG_IN
 from core.media import AUD_FORMATS, SIZES
 from core.settings import SETTINGS, save_settings
 from ui_qt.conversion_controls import FormatButtons, QualitySlider
+from ui_qt.reveal_output import reveal_output_checkbox
 
 
 DOWNLOAD_FORMATS = {
@@ -122,6 +123,10 @@ class OptionsForm(QWidget):
         folder = self.options.get("out")
         self.folder.setText(folder if isinstance(folder, str) and folder else folder_default)
 
+        self.reveal_file = reveal_output_checkbox(self.options)
+        form.addRow(self.reveal_file)
+        self.reveal_file.toggled.connect(self.persist)
+
         if self.mode is not None:
             self.mode.currentTextChanged.connect(self.change_mode)
         self.format.currentTextChanged.connect(self.persist)
@@ -181,6 +186,7 @@ class OptionsForm(QWidget):
             self.options["mode"] = self.mode.currentText()
         if self.lossless is not None:
             self.options["lossless"] = self.lossless.isChecked()
+        self.options["reveal_file"] = self.reveal_file.isChecked()
         if self.cover is not None:
             self.options.update(size=self.size.currentText(), cover=self.cover.text())
         SETTINGS[self.kind] = self.options.copy()

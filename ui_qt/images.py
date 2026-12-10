@@ -16,6 +16,7 @@ from core.util import human
 from ui_qt.anim import SmoothProgressBar
 from ui_qt.image_workers import ThumbnailWorker, Worker
 from ui_qt.conversion_controls import DropArea, FormatButtons, QualitySlider
+from ui_qt.reveal_output import reveal_output, reveal_output_checkbox
 
 
 FORMATS = ("PNG", "JPG", "WEBP", "ICO", "PDF", "BMP")
@@ -145,6 +146,9 @@ class ImagesPanel(QWidget):
         browse.clicked.connect(self.choose_folder)
         folder_row.addWidget(browse)
         options_layout.addLayout(folder_row)
+        self.reveal_file = reveal_output_checkbox(self.options)
+        self.reveal_file.toggled.connect(self.persist)
+        options_layout.addWidget(self.reveal_file)
         layout.addWidget(self.options_widget)
 
         bottom = QHBoxLayout()
@@ -190,6 +194,7 @@ class ImagesPanel(QWidget):
 
     def persist(self):
         self.options.update(fmt=self.selected_format(), q=self.quality.value(), out=self.folder.text())
+        self.options["reveal_file"] = self.reveal_file.isChecked()
         SETTINGS["img"] = self.options.copy()
         SETTINGS["img_ico_sizes"] = list(self.selected_sizes())
         self.save_finished.emit(save_settings())
@@ -288,8 +293,8 @@ class ImagesPanel(QWidget):
             self.status.setText(message)
             self.status.setToolTip(message)
 
-    @Slot(list)
-    def finish(self, errors):
+    @Slot(list, object)
+    def finish(self, errors, last_output_path):
         stopped = self.worker.job.stop
         self.worker = None
         self.errors = errors
@@ -298,6 +303,11 @@ class ImagesPanel(QWidget):
         if errors:
             result += f" · Ошибок: {len(errors)}"
         self.status.setText(f"{result} · Файлов: {success}")
+        if self.reveal_file.isChecked() and last_output_path is not None and not stopped:
+            try:
+                reveal_output(last_output_path)
+            except OSError:
+                self.status.setText(self.status.text() + " · Не удалось открыть папку")
         self.status.setToolTip("")
         self.stop_button.hide()
         self.error_button.setVisible(bool(errors))

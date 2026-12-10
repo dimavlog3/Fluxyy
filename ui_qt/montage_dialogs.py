@@ -3,7 +3,7 @@ import math
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence
 from PySide6.QtWidgets import (
-    QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel,
+    QCheckBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel,
     QKeySequenceEdit, QLineEdit, QPushButton, QTreeWidget, QTreeWidgetItem,
     QVBoxLayout, QWidget,
 )
@@ -211,6 +211,9 @@ class ExportDialog(QDialog):
         layout.addWidget(advanced_widget)
         self.status = QLabel(wordWrap=True)
         layout.addWidget(self.status)
+        self.reveal_file = QCheckBox("Открыть папку и выделить файл после экспорта")
+        self.reveal_file.setChecked(bool(saved.get("reveal_file", False)))
+        layout.addWidget(self.reveal_file)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         buttons.button(QDialogButtonBox.StandardButton.Ok).setText("Экспортировать…")
         buttons.accepted.connect(self.validate)
@@ -273,5 +276,6 @@ class ExportDialog(QDialog):
         except ValueError as exc:
             self.status.setText(f"Проверьте параметры экспорта. {exc}")
             return
+        data["reveal_file"] = self.reveal_file.isChecked()
         self.options = data
         self.accept()
