@@ -65,7 +65,8 @@ class FadeStack(QStackedWidget):
     def _animate(self, _index):
         widget = self.currentWidget()
         if widget is not None and self._ready and self.isVisible():
-            fade_in(widget)
+            # вход на страницу: сдвиг справа; возврат на первую страницу (меню): слева
+            fade_in(widget, slide=-14 if self.currentIndex() == 0 else 14)
 
 
 class Glow(QWidget):
