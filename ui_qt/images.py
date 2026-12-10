@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
 from core.images import IMG_IN
 from core.settings import SETTINGS, save_settings
 from core.util import human
+from ui_qt.anim import SmoothProgressBar
 from ui_qt.image_workers import ThumbnailWorker, Worker
 from ui_qt.conversion_controls import DropArea, FormatButtons, QualitySlider
 
@@ -152,7 +153,7 @@ class ImagesPanel(QWidget):
         self.start_button.clicked.connect(self.start)
         self.stop_button = QPushButton("Стоп")
         self.stop_button.clicked.connect(self.cancel)
-        self.progress = QProgressBar()
+        self.progress = SmoothProgressBar()
         self.progress.setAccessibleName("Прогресс конвертации")
         self.progress.setTextVisible(False)
         self.progress.setFixedHeight(8)

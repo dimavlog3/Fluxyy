@@ -4,6 +4,7 @@ from shiboken6 import isValid
 
 from core.download import Stopped, err_text
 from core.job import Job
+from ui_qt.anim import SmoothProgressBar
 
 
 class BatchSkipped(Exception):
@@ -113,7 +114,7 @@ class BatchControls(QWidget):
         self.worker = None
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        self.progress = QProgressBar()
+        self.progress = SmoothProgressBar()
         self.progress.setRange(0, 1000)
         self.progress.setTextVisible(False)
         self.progress.setFixedHeight(8)

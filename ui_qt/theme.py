@@ -77,9 +77,6 @@ def make_qss(c):
         border: 1px solid {c['border']};
         border-radius: 12px;
     }}
-    QFrame#navigationCard:hover {{
-        background: {c['hover']};
-    }}
     QFrame#navigationCard:focus, QPushButton#backButton:focus {{
         border-color: {c['accent']};
     }}
@@ -100,20 +97,11 @@ def make_qss(c):
         border-radius: 8px;
         padding: 7px 14px;
     }}
-    QPushButton:hover {{
-        background: {c['hover']};
-    }}
     QPushButton[accent="true"] {{
         background: {c['accent']};
         color: {c['accent_ink']};
         border: none;
         font-weight: 600;
-    }}
-    QPushButton[accent="true"]:hover {{
-        background: {c['accent_hover']};
-    }}
-    QPushButton[accent="true"]:pressed {{
-        background: {c['accent_pressed']};
     }}
     QPushButton:disabled, QPushButton[accent="true"]:disabled {{
         background: {c['surface']};
@@ -215,9 +203,6 @@ def make_qss(c):
         background: {c['accent']};
         border-color: {c['accent']};
         font-weight: 600;
-    }}
-    QPushButton#imageFormat:checked:hover {{
-        background: {c['accent_hover']};
     }}
     QPushButton#imageFormat:checked:disabled {{
         background: {c['surface_raised']};

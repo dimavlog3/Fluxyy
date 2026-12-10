@@ -21,6 +21,7 @@ def write_startup_status(path, content):
 def main(startup_status=None):
     try:
         from PySide6.QtWidgets import QApplication, QMessageBox
+        from ui_qt.anim import GlowInstaller
         from ui_qt.theme import COLORS, make_qss
         from ui_qt.window import MainWindow
     except (ImportError, OSError) as error:
@@ -45,8 +46,17 @@ def main(startup_status=None):
     app.setApplicationName("Конвертер")
     app.setStyleSheet(make_qss(COLORS))
     load_settings()
+    glow = GlowInstaller(app)  # плавный hover/pressed у кнопок и карточек
     window = MainWindow()
+    window.setWindowOpacity(0.0)
     window.show()
+    from PySide6.QtCore import QEasingCurve, QPropertyAnimation
+    intro = QPropertyAnimation(window, b"windowOpacity", window)
+    intro.setDuration(260)
+    intro.setStartValue(0.0)
+    intro.setEndValue(1.0)
+    intro.setEasingCurve(QEasingCurve.Type.OutCubic)
+    intro.start()
     if startup_status:
         app.processEvents()
         write_startup_status(startup_status, "ready")

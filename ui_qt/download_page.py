@@ -2,9 +2,10 @@ from functools import partial
 from pathlib import Path
 
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QPlainTextEdit, QPushButton, QStackedWidget, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QPlainTextEdit, QPushButton, QVBoxLayout, QWidget
 
 from core.download import default_downloads, dl_audio, dl_image, parse_urls
+from ui_qt.anim import FadeStack
 from ui_qt.file_table import FileTable, locate_ffmpeg
 from ui_qt.jobs import BatchControls
 from ui_qt.options import OptionsForm
@@ -26,7 +27,7 @@ class DownloadPage(QWidget):
         super().__init__(parent)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
-        self.content = QStackedWidget()
+        self.content = FadeStack()
         self.urls = QPlainTextEdit(objectName="downloadInput")
         self.urls.setAccessibleName("Ссылки для загрузки")
         self.urls.setPlaceholderText("Вставьте одну или несколько ссылок, каждую с новой строки")

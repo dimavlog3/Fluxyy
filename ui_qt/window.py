@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
 )
 
 from core.catalog import CONVERSIONS
+from ui_qt.anim import FadeStack, fade_in, stagger
 from ui_qt.convert import ConvertPage
 from ui_qt.download_page import DownloadPage
 from ui_qt.images import ImagesPanel
@@ -84,7 +85,7 @@ class MainWindow(QMainWindow):
         self.closing_after_batch = False
         self.restart_after_update = False
         self.montage_window = None
-        self.stack = QStackedWidget()
+        self.stack = FadeStack()
         self.setCentralWidget(self.stack)
         self.pages = {}
         self.batches = []
@@ -108,6 +109,12 @@ class MainWindow(QMainWindow):
         self.stack.currentChanged.connect(self.update_shortcuts)
         self.update_shortcuts()
         restore_geometry(self, "qt_converter_geometry")
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if not getattr(self, "_intro_done", False):
+            self._intro_done = True
+            stagger(list(self.cards.values()))
 
     def build_menu(self):
         page = QWidget(objectName="page")
@@ -205,6 +212,7 @@ class MainWindow(QMainWindow):
                 content.batch.finished.connect(self.close_after_batch)
                 self.batches.append(content.batch)
                 tabs.addTab(content, name)
+            tabs.currentChanged.connect(lambda _i, t=tabs: fade_in(t.currentWidget(), slide=0, duration=180))
             layout.addWidget(tabs, 1)
             return page
         layout.addStretch()
