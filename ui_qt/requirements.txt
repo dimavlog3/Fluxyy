@@ -3,3 +3,4 @@ pillow
 mutagen
 yt-dlp
 pillow-heif
+pypresence>=4.6.1,<5

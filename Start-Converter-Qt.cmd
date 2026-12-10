@@ -43,7 +43,7 @@ call %BASE_PYTHON% -m venv ".venv-pyside6"
 if errorlevel 1 goto failed
 
 :dependencies
-"%VENV_PYTHON%" -c "import importlib.util as u; import sys; sys.exit(not all(u.find_spec(n) for n in ('PySide6', 'PIL', 'mutagen', 'yt_dlp', 'pillow_heif')))" >nul 2>&1
+"%VENV_PYTHON%" -c "import importlib.util as u; import sys; sys.exit(not all(u.find_spec(n) for n in ('PySide6', 'PIL', 'mutagen', 'yt_dlp', 'pillow_heif', 'pypresence')))" >nul 2>&1
 if not errorlevel 1 goto launch
 echo Устанавливаю зависимости проекта...
 "%VENV_PYTHON%" -m pip install -r "ui_qt\requirements.txt"

@@ -65,6 +65,7 @@ def main(startup_status=None):
     load_settings()
     glow = GlowInstaller(app)  # плавный hover/pressed у кнопок и карточек
     window = MainWindow()
+    app.aboutToQuit.connect(window.discord_presence.close)
     window.setWindowOpacity(0.0)
     window.show()
     from PySide6.QtCore import QEasingCurve, QPropertyAnimation

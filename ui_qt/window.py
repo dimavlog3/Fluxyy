@@ -2,10 +2,11 @@ import subprocess
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QEasingCurve, QPropertyAnimation, Qt, QTimer, Signal
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QCheckBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QStackedWidget,
+    QCheckBox, QDialog, QDialogButtonBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QMainWindow,
+    QMessageBox, QPushButton, QStackedWidget,
     QStatusBar, QTabWidget, QVBoxLayout, QWidget,
 )
 
@@ -14,6 +15,7 @@ from core.settings import SETTINGS, save_settings
 from ui_qt.anim import FadeStack, fade_in, stagger
 from ui_qt.convert import ConvertPage
 from ui_qt.download_page import DownloadPage
+from ui_qt.discord_presence import ACTIVITY_SENT, DiscordPresence, can_manage_custom_status
 from ui_qt.gif_editor import GifEditor, dropped_gif
 from ui_qt.image_editor import ImageEditor
 from ui_qt.converter_tabs import ConverterTabs
@@ -33,6 +35,19 @@ PAGES = (
     ("gif_editor", "Редактор GIF"),
 )
 PAGE_KEYS = {kind: (index + 1) % 10 for index, (kind, _) in enumerate(PAGES) if kind != "gif_editor"}
+DISCORD_ACTIVITIES = {
+    "img": "Конвертирует изображения",
+    "vid": "Конвертирует видео",
+    "aud": "Конвертирует аудио",
+    "v2a": "Извлекает аудио из видео",
+    "a2v": "Преобразует аудио в видео",
+    "dl": "Скачивает по ссылке",
+    "tags": "Редактирует теги музыки",
+    "edit": "Монтирует видео",
+    "image_editor": "Редактирует изображения",
+    "lossless": "Сжимает файлы",
+    "gif_editor": "Редактирует GIF",
+}
 
 
 class NavigationCard(QFrame):
@@ -97,6 +112,8 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(self.stack)
         self.pages = {}
         self.batches = []
+        self.discord_presence = DiscordPresence()
+        self.can_manage_discord_status = can_manage_custom_status()
         self.menu = self.build_menu()
         self.stack.addWidget(self.menu)
         for kind, title in PAGES:
@@ -112,13 +129,30 @@ class MainWindow(QMainWindow):
         self.back_shortcut = QShortcut(QKeySequence(Qt.Key.Key_Escape), self)
         self.back_shortcut.activated.connect(self.show_menu)
         self.open_shortcuts = []
+        self.discord_admin_shortcut = None
+        if self.can_manage_discord_status:
+            self.discord_admin_shortcut = QShortcut(self)
+            self.discord_admin_shortcut.setKeys([QKeySequence("H"), QKeySequence("Р")])
+            self.discord_admin_shortcut.setAutoRepeat(False)
+            self.discord_admin_shortcut.activated.connect(self.toggle_discord_admin)
         for kind, number in PAGE_KEYS.items():
             shortcut = QShortcut(QKeySequence(str(number)), self)
             shortcut.setAutoRepeat(False)
             shortcut.activated.connect(lambda page=kind: self.open_page(page))
             self.open_shortcuts.append(shortcut)
         self.stack.currentChanged.connect(self.update_shortcuts)
+        self.stack.currentChanged.connect(self.update_discord_activity)
+        self.converters.currentChanged.connect(self.update_discord_activity)
         self.update_shortcuts()
+        self.update_discord_activity()
+        self.discord_status_animation = QPropertyAnimation(self.discord_status, b"maximumHeight", self)
+        self.discord_status_animation.setDuration(240)
+        self.discord_status_animation.setEasingCurve(QEasingCurve.Type.InOutCubic)
+        self.discord_notice_timer = QTimer(self, interval=2000, singleShot=True)
+        self.discord_notice_timer.timeout.connect(lambda: self.animate_discord_status(0))
+        self.discord_status_timer = QTimer(self, interval=150)
+        self.discord_status_timer.timeout.connect(self.update_discord_status)
+        self.discord_status_timer.start()
         restore_geometry(self, "qt_converter_geometry")
 
     def showEvent(self, event):
@@ -185,6 +219,25 @@ class MainWindow(QMainWindow):
         self.disable_update_check.toggled.connect(self.set_update_check_disabled)
         footer.addWidget(self.disable_update_check)
         body.addLayout(footer)
+        self.discord_checkbox = QCheckBox("Показывать активность в Discord")
+        self.discord_checkbox.setChecked(bool(SETTINGS.get("discord_presence", False)))
+        self.discord_checkbox.toggled.connect(self.set_discord_enabled)
+        discord_row = QHBoxLayout()
+        discord_row.addWidget(self.discord_checkbox)
+        discord_row.addStretch()
+        if self.can_manage_discord_status:
+            self.discord_admin = QPushButton("Админ-меню")
+            self.discord_admin.clicked.connect(self.open_discord_admin)
+            discord_row.addWidget(self.discord_admin)
+            self.discord_admin.setHidden(bool(SETTINGS.get("discord_admin_hidden", False)))
+        discord_controls = QVBoxLayout()
+        discord_controls.setSpacing(0)
+        discord_controls.addLayout(discord_row)
+        self.discord_status = QLabel(objectName="imageSecondary", wordWrap=True)
+        self.discord_status.setContentsMargins(0, 4, 0, 0)
+        self.discord_status.setMaximumHeight(0)
+        discord_controls.addWidget(self.discord_status)
+        body.addLayout(discord_controls)
         self.menu_content = content
         row = QHBoxLayout()
         row.setSpacing(0)
@@ -198,6 +251,80 @@ class MainWindow(QMainWindow):
     def set_update_check_disabled(self, disabled):
         SETTINGS["disable_update_check"] = disabled
         self.report_saved(save_settings())
+
+    def set_discord_enabled(self, enabled):
+        SETTINGS["discord_presence"] = enabled
+        self.report_saved(save_settings())
+        self.update_discord_activity()
+        self.update_discord_status()
+
+    def open_discord_admin(self):
+        if not self.can_manage_discord_status or self.discord_admin.isHidden():
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Админ-меню Discord")
+        layout = QVBoxLayout(dialog)
+        label = QLabel("Свой статус Discord")
+        status = QLineEdit(str(SETTINGS.get("discord_custom_status") or ""))
+        status.setMaxLength(128)
+        status.setPlaceholderText("Автоматический статус")
+        label.setBuddy(status)
+        layout.addWidget(label)
+        layout.addWidget(status)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel)
+        auto = buttons.addButton("Автоматический статус", QDialogButtonBox.ButtonRole.ResetRole)
+        auto.clicked.connect(status.clear)
+        auto.clicked.connect(dialog.accept)
+        buttons.accepted.connect(dialog.accept)
+        buttons.rejected.connect(dialog.reject)
+        layout.addWidget(buttons)
+        status.selectAll()
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            SETTINGS["discord_custom_status"] = status.text().strip()
+            self.report_saved(save_settings())
+            self.update_discord_activity()
+
+    def toggle_discord_admin(self):
+        if not self.can_manage_discord_status:
+            return
+        hidden = not self.discord_admin.isHidden()
+        self.discord_admin.setHidden(hidden)
+        SETTINGS["discord_admin_hidden"] = hidden
+        self.report_saved(save_settings())
+
+    def update_discord_status(self):
+        status = self.discord_presence.status if self.discord_checkbox.isChecked() else ""
+        if status == self.discord_status.text():
+            return
+        self.discord_notice_timer.stop()
+        self.discord_status.setText(status)
+        height = self.discord_status.heightForWidth(self.discord_status.width()) if status else 0
+        self.animate_discord_status(height)
+        if status == ACTIVITY_SENT:
+            self.discord_notice_timer.start()
+
+    def animate_discord_status(self, height):
+        animation = self.discord_status_animation
+        animation.stop()
+        animation.setStartValue(self.discord_status.maximumHeight())
+        animation.setEndValue(height)
+        animation.start()
+
+    def update_discord_activity(self, *_):
+        current = self.stack.currentWidget()
+        custom = SETTINGS.get("discord_custom_status")
+        if not self.discord_checkbox.isChecked():
+            details = None
+        elif self.can_manage_discord_status and isinstance(custom, str) and custom.strip():
+            details = custom.strip()[:128]
+        elif self.montage_window is not None:
+            details = DISCORD_ACTIVITIES["edit"]
+        elif current is self.pages["img"]:
+            details = DISCORD_ACTIVITIES[self.converters.currentWidget().kind]
+        else:
+            kind = next((kind for kind, page in self.pages.items() if page is current), None)
+            details = DISCORD_ACTIVITIES.get(kind, "Находится в главном меню")
+        self.discord_presence.set_activity(details)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -297,9 +424,11 @@ class MainWindow(QMainWindow):
         self.montage_window.show()
         self.montage_window.raise_()
         self.montage_window.activateWindow()
+        self.update_discord_activity()
 
     def montage_closed(self, *_):
         self.montage_window = None
+        self.update_discord_activity()
 
     def open_legacy_montage(self):
         app_dir = Path(__file__).resolve().parents[1]
@@ -334,6 +463,8 @@ class MainWindow(QMainWindow):
 
     def update_shortcuts(self):
         on_menu = self.stack.currentWidget() is self.menu
+        if self.discord_admin_shortcut is not None:
+            self.discord_admin_shortcut.setEnabled(on_menu)
         self.back_shortcut.setEnabled(not on_menu)
         for shortcut in self.open_shortcuts:
             shortcut.setEnabled(on_menu)
