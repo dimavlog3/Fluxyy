@@ -16,7 +16,10 @@ MAX_ARCHIVE_SIZE = 16 * 1024 * 1024
 ROOT_FILES = {"app_qt.py", "Start-Converter-Qt.cmd", "Start-Converter-Qt.vbs", "README.md"}
 SOURCE_DIRECTORIES = {"core", "ui_qt", "legacy_tk"}
 SOURCE_SUFFIXES = {".py", ".pyw", ".cmd", ".txt"}
-REQUIRED_FILES = {"app_qt.py", "core/source_updates.py", "ui_qt/requirements.txt"}
+UI_ASSET_SUFFIXES = {".qss", ".svg", ".png", ".ico"}
+REQUIRED_FILES = {
+    "app_qt.py", "core/source_updates.py", "ui_qt/requirements.txt", "ui_qt/converters.qss",
+}
 
 
 class UpdateError(RuntimeError):
@@ -65,7 +68,8 @@ def read_sources(data):
                 path = PurePosixPath(name)
                 if name not in ROOT_FILES and not (
                     len(path.parts) > 1 and path.parts[0] in SOURCE_DIRECTORIES
-                    and path.suffix in SOURCE_SUFFIXES
+                    and (path.suffix in SOURCE_SUFFIXES
+                         or (path.parts[0] == "ui_qt" and path.suffix in UI_ASSET_SUFFIXES))
                 ):
                     continue
                 total_size += entry.file_size
